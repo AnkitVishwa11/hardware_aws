@@ -52,16 +52,20 @@ EOF
 
 echo "--> [4/4] Verifying health..."
 ssh -i "$KEY_PATH" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" << 'EOF'
-echo "Backend Health Check:"
+echo "Backend Service Health:"
 curl -s http://localhost:5000/health
 echo ""
-echo "Database Check:"
+echo "FanGuard Latest Telemetry:"
+curl -s "http://localhost:5000/api/v1/devices/fanguard-001/latest"
+echo ""
+echo "SubSentry Rover Telemetry:"
 curl -s "http://localhost:5000/api/latest?device_id=ROVER_01"
 echo ""
 EOF
 
 echo "=========================================================="
 echo "🎉 DEPLOYMENT SUCCESSFUL!"
-echo "🌐 Dashboard URL: http://$EC2_HOST/"
-echo "📡 Ingestion API: http://$EC2_HOST/api/sensor-data"
+echo "🌐 FanGuard Web Dashboard: http://$EC2_HOST/"
+echo "🌀 FanGuard Telemetry API: http://$EC2_HOST/api/v1/telemetry"
+echo "📡 SubSentry Telemetry API: http://$EC2_HOST/api/sensor-data"
 echo "=========================================================="

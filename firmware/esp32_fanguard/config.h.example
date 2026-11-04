@@ -1,0 +1,36 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
+// ============================================================================
+// FanGuard ESP32 Configuration Header
+// Copy this file to "config.h" and enter your Wi-Fi credentials and API endpoint
+// ============================================================================
+
+// 1. Wi-Fi Credentials
+const char* WIFI_SSID     = "YOUR_WIFI_SSID";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+
+// 2. FanGuard Backend API Configuration
+// NOTE: For local testing, use your laptop's LAN IP, e.g. "http://192.168.1.50:5000/api/v1/telemetry"
+// For AWS EC2 deployment, use the public HTTPS/HTTP URL, e.g. "http://YOUR_EC2_PUBLIC_IP/api/v1/telemetry"
+const char* API_ENDPOINT  = "http://YOUR_BACKEND_IP_OR_DOMAIN:5000/api/v1/telemetry";
+
+// 3. Device Identification and Authentication Key
+const char* DEVICE_ID     = "fanguard-001";
+const char* DEVICE_API_KEY = "fanguard-device-key-2026"; // Must match DEVICE_API_KEY in backend .env
+
+// 4. Telemetry Interval & Sampling Targets
+const unsigned long TELEMETRY_INTERVAL_MS = 2000; // Send telemetry packet every 2 seconds
+const int SAMPLES_PER_SECOND = 100;              // MPU6050 sampling rate: ~100 Hz (every 10 ms)
+const int WINDOW_SIZE = 100;                     // 1-second analysis window (100 samples)
+
+// 5. Default Anomaly Thresholds (Experimental)
+const float DEFAULT_BASELINE_RMS_MS2 = 0.030f;   // Provisional healthy baseline (m/s^2)
+const float NOISE_FLOOR_MS2          = 0.010f;   // Minimum baseline threshold to avoid zero division
+const float WARNING_THRESHOLD_PCT    = 20.0f;    // +20% relative deviation triggers WATCH
+const float CRITICAL_THRESHOLD_PCT   = 50.0f;    // +50% relative deviation triggers ABNORMAL
+const int   PERSISTENCE_WINDOWS      = 3;        // Required consecutive abnormal windows for ABNORMAL alert
+const float HYSTERESIS_PCT           = 5.0f;     // Deviation must drop to (WARNING - 5%) to clear to NORMAL
+
+#endif // CONFIG_H
+

@@ -8,8 +8,9 @@ services:
       POSTGRES_DB: subsentry_db
       POSTGRES_USER: subsentry_user
       POSTGRES_PASSWORD: secure_password_here
+    # Database accessible internally on Docker network; localhost only on host
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -31,6 +32,7 @@ services:
     environment:
       PORT: 5000
       DATABASE_URL: postgresql://subsentry_user:secure_password_here@postgres-db:5432/subsentry_db
+      DEVICE_API_KEY: ${DEVICE_API_KEY:-fanguard-device-key-2026}
     ports:
       - "5000:5000"
     volumes:

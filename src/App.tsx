@@ -20,10 +20,12 @@ import { FleetSwarmTab } from './components/dashboard/FleetSwarmTab';
 import { ModelBenchmarkTab } from './components/dashboard/ModelBenchmarkTab';
 import { DgmsReportModal } from './components/reports/DgmsReportModal';
 import { LoadingState } from './components/common/FeedbackStates';
+import { FanGuardDashboard } from './components/fanguard/FanGuardDashboard';
 import { DISCLAIMERS, PROJECT_INFO } from './utils/constants';
 import { Ruler, ShieldAlert, Sparkles, MapPin, Boxes, BrainCircuit, Activity, ChevronUp, Users, Scale } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const [activePlatform, setActivePlatform] = useState<'fanguard' | 'subsentry'>('fanguard');
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -124,6 +126,14 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  if (activePlatform === 'fanguard') {
+    return (
+      <FanGuardDashboard
+        onSwitchToSubSentry={() => setActivePlatform('subsentry')}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 scada-grid-light overflow-x-hidden">
       {/* 1. FIXED TOP HEADER (56px, fixed at top) */}
@@ -143,6 +153,7 @@ export const App: React.FC = () => {
         demoScenario={demoScenario}
         onSelectDemoScenario={setDemoScenario}
         onOpenDgmsReport={() => setIsDgmsReportOpen(true)}
+        onSwitchToFanGuard={() => setActivePlatform('fanguard')}
       />
 
       {/* 2. FIXED LEFT SIDEBAR (220px, top: 56px) */}

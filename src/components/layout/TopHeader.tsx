@@ -16,7 +16,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   AlertTriangle,
-  FileText
+  FileText,
+  Fan
 } from 'lucide-react';
 
 export interface TopHeaderProps {
@@ -35,6 +36,7 @@ export interface TopHeaderProps {
   demoScenario: DemoScenario;
   onSelectDemoScenario: (s: DemoScenario) => void;
   onOpenDgmsReport?: () => void;
+  onSwitchToFanGuard?: () => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -52,7 +54,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onToggleMobileSidebar,
   demoScenario,
   onSelectDemoScenario,
-  onOpenDgmsReport
+  onOpenDgmsReport,
+  onSwitchToFanGuard
 }) => {
   const [showMobileControls, setShowMobileControls] = useState(false);
 
@@ -240,6 +243,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             >
               <FileText className="h-3.5 w-3.5 text-amber-700" />
               <span className="hidden sm:inline">DGMS Report</span>
+            </button>
+          )}
+
+          {/* Switch to FanGuard IoT Platform */}
+          {onSwitchToFanGuard && (
+            <button
+              onClick={onSwitchToFanGuard}
+              className="flex items-center gap-1 rounded-md border border-cyan-300 bg-cyan-50/80 px-2 py-1 text-xs font-mono font-bold text-cyan-900 hover:bg-cyan-100 transition-colors shadow-2xs cursor-pointer"
+              title="Open FanGuard IoT Ceiling Fan Health Monitor"
+            >
+              <Fan className="h-3.5 w-3.5 text-cyan-700" />
+              <span className="hidden sm:inline">FanGuard IoT</span>
             </button>
           )}
 

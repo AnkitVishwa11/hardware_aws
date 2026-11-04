@@ -1,122 +1,106 @@
-param (
+<#
+.SYNOPSIS
+    FanGuard & SubSentry AWS EC2 Docker Deployment Script for Windows PowerShell
+.DESCRIPTION
+    Packages the application, transfers it to the AWS EC2 instance via SCP,
+    builds the production Docker containers, and executes health checks.
+.EXAMPLE
+    .\deploy.ps1 -Ec2Host "152.58.153.191" -PemKey "..\iot.pem"
+#>
+
+param(
     [Parameter(Mandatory=$true, Position=0)]
     [string]$Ec2Host,
 
-    [Parameter(Position=1)]
-    [string]$SshUser = "ubuntu",
+    [Parameter(Mandatory=$false, Position=1)]
+    [string]$PemKey = "$PSScriptRoot\..\iot.pem",
 
-    [Parameter(Position=2)]
-    [string]$KeyPath = "C:\Users\anubh\Videos\iot.pem"
+    [Parameter(Mandatory=$false)]
+    [string]$SshUser = "ubuntu"
 )
 
 $ErrorActionPreference = "Stop"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "🚀 SubSentry AWS EC2 Docker Deployment" -ForegroundColor Green
-Write-Host "Target: $SshUser@$Ec2Host" -ForegroundColor Yellow
-Write-Host "SSH Key: $KeyPath" -ForegroundColor Yellow
+Write-Host "🚀 FanGuard & SubSentry AWS EC2 Deployment" -ForegroundColor Cyan
+Write-Host "Target Host: $SshUser@$Ec2Host" -ForegroundColor White
+Write-Host "SSH Key:     $PemKey" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Verify Key File Exists
-if (-not (Test-Path $KeyPath)) {
-    Write-Error "SSH Key not found at $KeyPath"
-    exit 1
-}
-
-# 2. Adjust Key File Permissions for Windows OpenSSH (chmod 400 equivalent)
-Write-Host "`n[1/5] 🔑 Setting strict ACL permissions on private key..." -ForegroundColor Cyan
-try {
-    icacls.exe $KeyPath /inheritance:r | Out-Null
-    icacls.exe $KeyPath /grant:r "$($env:USERNAME):(R)" | Out-Null
-    Write-Host "Permissions configured successfully." -ForegroundColor Green
-} catch {
-    Write-Warning "Could not modify ACLs, continuing anyway: $_"
-}
-
-# 3. Test SSH Connectivity
-Write-Host "`n[2/5] 📡 Testing SSH connection to $Ec2Host..." -ForegroundColor Cyan
-$testSsh = ssh -i $KeyPath -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$SshUser@$Ec2Host" "echo 'SSH_CONNECTED_OK'" 2>&1
-
-if ($LASTEXITCODE -ne 0 -or $testSsh -notmatch "SSH_CONNECTED_OK") {
-    Write-Host "SSH connection failed with user '$SshUser'. Trying 'ec2-user'..." -ForegroundColor Yellow
-    $SshUser = "ec2-user"
-    $testSsh = ssh -i $KeyPath -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$SshUser@$Ec2Host" "echo 'SSH_CONNECTED_OK'" 2>&1
-    if ($LASTEXITCODE -ne 0 -or $testSsh -notmatch "SSH_CONNECTED_OK") {
-        Write-Error "Failed to connect via SSH to $Ec2Host. Error: $testSsh"
+# 1. Verify SSH Key
+if (-not (Test-Path $PemKey)) {
+    # Check Videos folder as fallback
+    $altKey = "$env:USERPROFILE\Videos\*.pem"
+    $found = Get-ChildItem -Path "$env:USERPROFILE\Videos" -Filter "*.pem" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($found) {
+        $PemKey = $found.FullName
+        Write-Host "ℹ️ Using detected PEM key: $PemKey" -ForegroundColor Yellow
+    } else {
+        Write-Error "PEM key not found at '$PemKey'. Please provide the path to your AWS private key via -PemKey."
         exit 1
     }
 }
-Write-Host "✅ SSH connection verified as $SshUser@$Ec2Host" -ForegroundColor Green
 
-# 4. Prepare Remote Directory & Transfer Files
-Write-Host "`n[3/5] 📦 Syncing codebase to EC2..." -ForegroundColor Cyan
-ssh -i $KeyPath -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" "mkdir -p ~/hardware_aws/backend"
+# 2. Remote directory prep
+Write-Host "`n--> [1/4] Preparing remote destination directory on EC2..." -ForegroundColor Green
+ssh -i "$PemKey" -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" "mkdir -p ~/hardware_aws"
 
-# Create a temporary clean tar archive to stream directly
-$tempTar = "$env:TEMP\hardware_aws_deploy.tar"
-if (Test-Path $tempTar) { Remove-Item $tempTar -Force }
+# 3. Archive and Transfer
+Write-Host "--> [2/4] Packaging repository files..." -ForegroundColor Green
+$tempZip = "$env:TEMP\hardware_aws_deploy.zip"
+if (Test-Path $tempZip) { Remove-Item $tempZip -Force }
 
-Write-Host "Creating clean deployment archive..." -ForegroundColor Gray
-# Use tar (built into modern Windows) to package files excluding node_modules/.git
-tar -cf $tempTar --exclude="node_modules" --exclude=".git" --exclude="*.pem" --exclude="output" --exclude="dist" -C "c:\Users\anubh\Videos\iot\hardware_aws" .
+# Use tar or git archive if available, or compress
+tar --exclude="node_modules" --exclude=".git" --exclude="*.pem" --exclude="dist" --exclude="output" -czf "$env:TEMP\hardware_aws.tar.gz" .
 
-Write-Host "Uploading archive to EC2..." -ForegroundColor Gray
-scp -i $KeyPath -o StrictHostKeyChecking=no $tempTar "$SshUser@$Ec2Host`:~/hardware_aws/deploy.tar"
-Remove-Item $tempTar -Force
+Write-Host "--> Uploading archive via SCP to EC2..." -ForegroundColor Green
+scp -i "$PemKey" -o StrictHostKeyChecking=no "$env:TEMP\hardware_aws.tar.gz" "$SshUser@${Ec2Host}:~/hardware_aws/"
+Remove-Item "$env:TEMP\hardware_aws.tar.gz" -Force
 
-Write-Host "Extracting archive on EC2..." -ForegroundColor Gray
-ssh -i $KeyPath -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" "tar -xf ~/hardware_aws/deploy.tar -C ~/hardware_aws/ && rm -f ~/hardware_aws/deploy.tar"
-Write-Host "Codebase synchronized." -ForegroundColor Green
+Write-Host "--> Extracting files on EC2..." -ForegroundColor Green
+ssh -i "$PemKey" -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" "tar -xzf ~/hardware_aws/hardware_aws.tar.gz -C ~/hardware_aws/ && rm -f ~/hardware_aws/hardware_aws.tar.gz"
 
-# 5. Remote Docker Setup & Launch
-Write-Host "`n[4/5] 🐳 Verifying Docker & Launching Compose Stack on EC2..." -ForegroundColor Cyan
-
-$remoteSetupScript = @'
+# 4. Launch Docker containers
+Write-Host "--> [3/4] Launching Docker containers on EC2..." -ForegroundColor Green
+$remoteCommands = @"
 set -e
-# Install Docker if not present
 if ! command -v docker &> /dev/null; then
-    echo "Installing Docker..."
+    echo 'Installing Docker Engine...'
     curl -fsSL https://get.docker.com -o get-docker.sh
     sudo sh get-docker.sh
-    sudo usermod -aG docker $USER
+    sudo usermod -aG docker \$USER
 fi
 
-# Ensure docker service is running
 sudo systemctl enable docker
 sudo systemctl start docker
 
-# Build and start services
 cd ~/hardware_aws
-echo "Building and launching Docker containers..."
 sudo docker compose down --remove-orphans || true
 sudo docker compose up --build -d
 
-echo "Waiting for services to become healthy..."
+echo 'Waiting for services to become healthy...'
 sleep 8
 sudo docker compose ps
-'@
+"@
 
-ssh -i $KeyPath -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" $remoteSetupScript
+ssh -i "$PemKey" -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" $remoteCommands
 
-# 6. Verification
-Write-Host "`n[5/5] 🔍 Verifying deployment health..." -ForegroundColor Cyan
-$verifyScript = @'
-echo "Checking Backend Health (Port 5000)..."
-curl -s http://localhost:5000/health || echo "Failed to reach /health"
-echo ""
-
-echo "Checking Database Latest Record..."
-curl -s "http://localhost:5000/api/latest?device_id=ROVER_01" || echo "Failed to reach /api/latest"
-echo ""
-
-echo "Checking Web Nginx Proxy (Port 80)..."
-curl -s -I http://localhost/ | head -n 5 || echo "Failed to reach Port 80"
-'@
-
-ssh -i $KeyPath -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" $verifyScript
+# 5. Health Checks
+Write-Host "--> [4/4] Verifying health and API readiness..." -ForegroundColor Green
+$healthCmd = @"
+echo '=== Backend Health Check ==='
+curl -s http://localhost:5000/health
+echo ''
+echo '=== FanGuard Telemetry Check ==='
+curl -s http://localhost:5000/api/v1/devices/fanguard-001/latest
+echo ''
+"@
+ssh -i "$PemKey" -o StrictHostKeyChecking=no "$SshUser@$Ec2Host" $healthCmd
 
 Write-Host "`n==========================================================" -ForegroundColor Green
-Write-Host "🎉 DEPLOYMENT COMPLETE!" -ForegroundColor Green
-Write-Host "🌐 Web Dashboard: http://$Ec2Host/" -ForegroundColor Yellow
-Write-Host "🔌 API Endpoint:  http://$Ec2Host/api/sensor-data" -ForegroundColor Yellow
+Write-Host "🎉 DEPLOYMENT COMPLETED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host "🌐 FanGuard Web Dashboard: http://$Ec2Host/" -ForegroundColor Cyan
+Write-Host "🌀 FanGuard Ingestion API: http://$Ec2Host/api/v1/telemetry" -ForegroundColor Cyan
+Write-Host "📡 SubSentry Telemetry API: http://$Ec2Host/api/sensor-data" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green
+
