@@ -9,11 +9,11 @@
 #>
 
 param(
-    [Parameter(Mandatory=$true, Position=0)]
-    [string]$Ec2Host,
+    [Parameter(Mandatory=$false, Position=0)]
+    [string]$Ec2Host = "3.110.44.14",
 
     [Parameter(Mandatory=$false, Position=1)]
-    [string]$PemKey = "$PSScriptRoot\..\iot.pem",
+    [string]$PemKey = "C:\Users\anubh\Videos\iot.pem",
 
     [Parameter(Mandatory=$false)]
     [string]$SshUser = "ubuntu"
