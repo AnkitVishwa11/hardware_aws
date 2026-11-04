@@ -15,13 +15,6 @@ app.use(cors({
 
 app.use(express.json());
 
-// ==========================================
-// FanGuard IoT Monitoring Platform Routes (v1)
-// ==========================================
-const createFanGuardRouter = require('./fanguardRoutes');
-app.use('/api/v1', createFanGuardRouter(pool));
-app.use('/v1', createFanGuardRouter(pool)); // Convenience alias
-
 // Configure PostgreSQL connection pool
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || 'postgresql://subsentry_user:secure_password_here@postgres-db:5432/subsentry_db',
@@ -29,6 +22,13 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
 });
+
+// ==========================================
+// FanGuard IoT Monitoring Platform Routes (v1)
+// ==========================================
+const createFanGuardRouter = require('./fanguardRoutes');
+app.use('/api/v1', createFanGuardRouter(pool));
+app.use('/v1', createFanGuardRouter(pool)); // Convenience alias
 
 // Test connection on startup
 pool.query('SELECT NOW()', (err, res) => {
