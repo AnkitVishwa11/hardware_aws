@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>atomQUEST2026_Fandominator_BabuBanarasiDasUniversity_Track1_R3_Report</title><style>
+@page { size: A4; margin: 13mm 14mm 13mm 14mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.6pt; line-height: 1.36; color: #1b1b1a; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 1mm; letter-spacing: -0.2px; }
+h2 { font-size: 11.6pt; margin: 4.2mm 0 1.6mm; padding-bottom: 1mm; border-bottom: 1.5px solid #2a78d6; color: #0b0b0b; }
+h3 { font-size: 10pt; margin: 2.6mm 0 1mm; }
+p { margin: 1.2mm 0; }
+ul, ol { margin: 1mm 0 1.4mm; padding-left: 5mm; }
+li { margin: 0.5mm 0; }
+table { width: 100%; border-collapse: collapse; margin: 1.6mm 0 2mm; font-size: 8.9pt; }
+th { text-align: left; background: #eef0f2; font-weight: 600; padding: 1.3mm 2mm; border-bottom: 1px solid #c9c8c3; }
+td { padding: 1.2mm 2mm; border-bottom: 1px solid #e4e3df; vertical-align: top; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.sub { color: #52514e; font-size: 9.4pt; }
+.lead { font-size: 10pt; margin: 2mm 0 1mm; }
+.kpis { display: flex; gap: 2.5mm; margin: 2mm 0 1mm; }
+.kpi { flex: 1; border: 1px solid #d8d7d2; border-radius: 6px; padding: 2mm 2.5mm; }
+.kpi b { display: block; font-size: 15pt; letter-spacing: -0.3px; color: #0b0b0b; }
+.kpi span { color: #52514e; font-size: 8.4pt; }
+.fig { margin: 1.5mm 0 1mm; }
+.cap { color: #52514e; font-size: 8.3pt; margin-top: 0.6mm; }
+.note { background: #f5f5f3; border-left: 3px solid #898781; padding: 1.6mm 2.6mm; font-size: 8.9pt; margin: 2mm 0; }
+.warn { border-left-color: #d03b3b; }
+.formula { font-family: Consolas, monospace; font-size: 8.9pt; background: #f5f5f3; padding: 1.2mm 2.4mm; border-radius: 4px; display: inline-block; }
+.two { display: flex; gap: 5mm; }
+.two > div { flex: 1; }
+.pb { break-before: page; }
+.small { font-size: 8.6pt; }
+code { font-family: Consolas, monospace; font-size: 8.7pt; }
+</style></head><body>
+
+<h1>FanGuard: a ceiling fan that knows when it needs care</h1>
+<div class="sub">atomQUEST 2026 · Round 3 · Detailed explanation · Team <b>Fandominator</b> · Babu Banarasi Das University · Track 1: Fan</div>
+
+<p class="lead">FanGuard learns a fan's own healthy vibration level and alerts only when vibration <b>stays</b> above it,
+while it also tracks the heat and smoke at the motor. Measured on our live prototype (24–26 Nov 2026): <b>99.6 %</b> of 1,552 packets delivered,
+<b>140 of 243</b> vibration spikes filtered as one-off blips, and persistent events flagged in a median
+<b>4 s</b>, with CRITICAL alerts pushed to the phone in the same second.</p>
+
+<div class="kpis">
+ <div class="kpi"><b>99.6 %</b><span>packets delivered (1,546 / 1,552, 34 power-on sessions)</span></div>
+ <div class="kpi"><b>140 / 243</b><span>spikes over +20 % rejected as blips (≤ 2 windows)</span></div>
+ <div class="kpi"><b>4 s</b><span>median time to ABNORMAL for 103 persistent events</span></div>
+ <div class="kpi"><b>20</b><span>CRITICAL phone alerts received on 26 Nov (pushed &lt; 1 s after detection)</span></div>
+</div>
+
+<h2>1. Team, track and changes since Round 2</h2>
+<table>
+<tr><th style="width:24%">Team</th><td>Fandominator: Anubhav Saxena (leader), Kshitij Maurya, Shubham Singh, Ankit Vishwakarma, Mihir Pratap Singh</td></tr>
+<tr><th>College</th><td>Babu Banarasi Das University</td></tr>
+<tr><th>Track · area</th><td>Track 1: Fan · connected smart-home fan, predictive fan-health monitoring</td></tr>
+<tr><th>Live dashboard</th><td>http://3.110.44.14 (device <code>fanguard-001</code>)</td></tr>
+</table>
+<ul class="small">
+<li><b>DHT11 (motor heat) and MQ-2 (gas and smoke) are now live</b> sensor readings. In Round 2 they were simulated.</li>
+<li><b>Cloud backend on AWS EC2</b> (Nginx, Node.js API, PostgreSQL in Docker) replaces the local dashboard. Every packet and alert is stored.</li>
+<li><b>Baseline is learned automatically</b> for each fan, as the median RMS of its first 15 windows, and survives restarts. Round 2 used a manual calibration.</li>
+<li><b>Added:</b> phone push alerts (ntfy), plus an on-device fail-safe with relay cut, buzzer, latch, reset button and self-test (firmware v2.1).</li>
+<li><b>Hardware:</b> ESP32-WROOM-32 DevKit instead of the ESP32-S3 named in the abstract. The firmware is portable to the S3.</li>
+<li><b>Not yet done:</b> a logged on-device fail-safe trip (section 4), an automatic motor over-temperature alert, and controlled blade-mass and dust tests on a spinning fan.</li>
+</ul>
+
+<h2>2. Problem, solution and how the prototype works</h2>
+<p><b>Problem.</b> Ceiling fans degrade silently: dust builds up, bearings wear and blades drift out of balance. Users notice only when the fan is
+already noisy, wobbly or slow, which shows the symptom, not the cause. That leads to repeat technician visits, and a loose, wobbling fan is a safety risk.</p>
+<p><b>Solution.</b> FanGuard makes the fan self-aware. It learns the fan's healthy vibration and compares every 2-second window against it.
+It ignores one-off blips, and on a persistent deviation it alerts the user with a plain next step. For severe vibration the device itself cuts power.
+A DHT11 placed at the motor tracks the motor's heat, and an MQ-2 watches for gas or smoke near it. <i>Sense on the fan, think in the cloud.</i></p>
+<div class="fig"><svg viewBox="0 0 680 178" width="100%" role="img" aria-label="FanGuard architecture" font-family="Segoe UI, Arial" font-size="10.5"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b6a66"/></marker></defs><rect x="8" y="24" width="146" height="118" rx="8" fill="#ffffff" stroke="#9b9a95" stroke-width="1.2"/><text x="18" y="44" font-weight="700" font-size="11.5" fill="#0b0b0b">Bench rig + sensors</text><text x="18" y="66" fill="#52514e">MPU6050 vibration</text><text x="18" y="83" fill="#52514e">sampled at 100 Hz</text><text x="18" y="100" fill="#52514e">DHT11 motor heat + RH</text><text x="18" y="117" fill="#52514e">MQ-2 gas / smoke</text><rect x="182" y="24" width="146" height="118" rx="8" fill="#ffffff" stroke="#9b9a95" stroke-width="1.2"/><text x="192" y="44" font-weight="700" font-size="11.5" fill="#0b0b0b">ESP32 DevKit</text><text x="192" y="66" fill="#52514e">Removes gravity</text><text x="192" y="83" fill="#52514e">RMS + peak per 2 s</text><text x="192" y="100" fill="#52514e">On-device fail-safe:</text><text x="192" y="117" fill="#52514e">relay cut, buzzer</text><rect x="356" y="24" width="146" height="118" rx="8" fill="#ffffff" stroke="#9b9a95" stroke-width="1.2"/><text x="366" y="44" font-weight="700" font-size="11.5" fill="#0b0b0b">AWS EC2 cloud</text><text x="366" y="66" fill="#52514e">API + PostgreSQL</text><text x="366" y="83" fill="#52514e">Learns the baseline</text><text x="366" y="100" fill="#52514e">3-window persistence</text><text x="366" y="117" fill="#52514e">hysteresis, alerts</text><rect x="530" y="24" width="146" height="118" rx="8" fill="#eaf2fc" stroke="#2a78d6" stroke-width="2"/><text x="540" y="44" font-weight="700" font-size="11.5" fill="#0b0b0b">User</text><text x="540" y="66" fill="#52514e">Dashboard, 2 s refresh</text><text x="540" y="83" fill="#52514e">Status + next step</text><text x="540" y="100" fill="#52514e">Phone push (ntfy)</text><text x="540" y="117" fill="#52514e">CRITICAL / STOP USE</text><line x1="156" y1="83.0" x2="180" y2="83.0" stroke="#6b6a66" stroke-width="1.25" marker-end="url(#ar)"/><text x="168.0" y="160" text-anchor="middle" fill="#898781" font-size="9.5">I2C / GPIO</text><line x1="330" y1="83.0" x2="354" y2="83.0" stroke="#6b6a66" stroke-width="1.25" marker-end="url(#ar)"/><text x="342.0" y="160" text-anchor="middle" fill="#898781" font-size="9.5">Wi-Fi JSON, 2 s</text><line x1="504" y1="83.0" x2="528" y2="83.0" stroke="#6b6a66" stroke-width="1.25" marker-end="url(#ar)"/><text x="516.0" y="160" text-anchor="middle" fill="#898781" font-size="9.5">HTTP + push</text><text x="8" y="14" font-weight="700" font-size="11.5" fill="#0b0b0b">Every 2 s, one vibration window travels from the rig to a health status and, if needed, a phone alert</text></svg></div>
+<ol class="small">
+<li><b>Sense and extract (ESP32).</b> The MPU6050 is sampled at 100 Hz (±2 g, ±250 °/s, on-chip low-pass filter about 44 Hz). Each 2 s window (about 200 samples) has its
+mean vector (gravity plus mounting tilt) removed, and the RMS and peak of the remaining vibration are computed. The result does not depend on how the sensor is mounted.</li>
+<li><b>Send.</b> One JSON packet per window: vibration, gyro, chip temperature, DHT11 motor temperature and humidity, MQ-2 (analog and comparator), Wi-Fi strength and fail-safe state,
+POSTed to <code>/api/v1/telemetry</code> with a device key. The server stamps the time, so no clock is needed on the device.</li>
+<li><b>Learn, compare, filter (server).</b> Baseline = median RMS of the first 15 windows. Each window's deviation is
+<span class="formula">dev % = (RMS − max(base, 0.010)) / max(base, 0.010) × 100</span>. At +20 % a window is WATCH.
+Three consecutive windows make it ABNORMAL (CRITICAL at +50 %). Status returns to NORMAL only below +15 % (hysteresis).</li>
+<li><b>Advise.</b> The dashboard shows status, the reason and the next step, next to the live motor temperature and gas reading. Alerts are logged only when severity rises, and CRITICAL alerts go to the phone.</li>
+</ol>
+
+<h2>3. Test results against the target claim</h2>
+<p><b>Target claim (Round 2):</b> learn each fan's healthy baseline, filter out one-off blips, alert only on persistent anomalies, and notify the user on the phone.
+<b>Method:</b> the live device streamed to the server during bench testing on 24 and 26 Nov. During testing we deliberately disturbed the rig: short knocks and sustained shaking.
+All figures below are computed from the stored telemetry log (1,546 packets, exported 26 Nov 18:08 IST) and alert log (295 alerts), not from simulation.</p>
+<table>
+<tr><th style="width:26%">Claim</th><th style="width:27%">Target</th><th>Measured on the live device</th></tr>
+<tr><td>Baseline learned automatically</td><td>Without manual calibration, ≤ 30 s</td><td>Learned from the first 15 windows (30 s): <b>0.050 m/s²</b>, rig at rest</td></tr>
+<tr><td>Quiet state stays NORMAL</td><td>Sensor noise inside the ±20 % band</td><td>RMS median <b>0.046</b>, p95 <b>0.056</b> m/s² over 522 NORMAL windows (p95 = +11 %)</td></tr>
+<tr><td>One-off blips filtered</td><td>A spike shorter than 3 windows does not raise ABNORMAL</td><td><b>140 of 243</b> crossings of +20 % (58 %) lasted 1–2 windows and stayed WATCH (96 single-window). Median peak of these spikes: +166 %</td></tr>
+<tr><td>Persistent anomaly detected</td><td>ABNORMAL after 3 windows (4 s)</td><td><b>103</b> persistent events raised ABNORMAL, median <b>4 s</b> (max 6 s) after the first crossing. Peak RMS 0.12–6.43 m/s²</td></tr>
+<tr><td>User alerted on the phone</td><td>Push on persistent / CRITICAL events only</td><td><b>20</b> CRITICAL pushes received on 26 Nov, each in the same second as the server decision. 215 WATCH alerts stayed on the dashboard (not pushed)</td></tr>
+<tr><td>Motor heat visible</td><td>Heating at the motor shows on the dashboard</td><td>24 Nov, 15:37–15:43: the DHT11 reading rose smoothly from 26 °C to <b>57.9 °C</b> while humidity fell from 47 % to 5 %, then both returned to normal. The matching humidity drop shows real heated air, not a sensor glitch</td></tr>
+<tr><td>Reliable live data</td><td>≥ 99 % delivery, 2 s updates</td><td><b>1,546 / 1,552</b> packets (99.6 %). Interval median 2.00 s, p95 2.03 s. Dashboard data about 1 s old</td></tr>
+</table>
+<div class="fig"><svg viewBox="0 0 680 262" width="100%" role="img" aria-label="Real vibration trace: a one-off spike stays WATCH, three consecutive windows raise ABNORMAL" font-family="Segoe UI, Arial" font-size="11"><line x1="56" x2="512" y1="209.2" y2="209.2" stroke="#e4e3df" stroke-width="1"/><text x="48" y="213.2" text-anchor="end" fill="#898781">0.04</text><line x1="56" x2="512" y1="187.9" y2="187.9" stroke="#e4e3df" stroke-width="1"/><text x="48" y="191.9" text-anchor="end" fill="#898781">0.05</text><line x1="56" x2="512" y1="149.1" y2="149.1" stroke="#e4e3df" stroke-width="1"/><text x="48" y="153.1" text-anchor="end" fill="#898781">0.075</text><line x1="56" x2="512" y1="121.6" y2="121.6" stroke="#e4e3df" stroke-width="1"/><text x="48" y="125.6" text-anchor="end" fill="#898781">0.1</text><line x1="56" x2="512" y1="82.8" y2="82.8" stroke="#e4e3df" stroke-width="1"/><text x="48" y="86.8" text-anchor="end" fill="#898781">0.15</text><line x1="56" x2="512" y1="55.3" y2="55.3" stroke="#e4e3df" stroke-width="1"/><text x="48" y="59.3" text-anchor="end" fill="#898781">0.2</text><text x="56.0" y="238" text-anchor="middle" fill="#898781">0 s</text><text x="246.0" y="238" text-anchor="middle" fill="#898781">20 s</text><text x="436.0" y="238" text-anchor="middle" fill="#898781">40 s</text><text x="8" y="26" fill="#52514e">Vibration RMS (m/s², log scale)</text><text x="512" y="256" text-anchor="end" fill="#898781">time since 24 Nov 03:20:12 IST (2 s windows)</text><line x1="56" x2="512" y1="187.9" y2="187.9" stroke="#52514e" stroke-width="1.25" stroke-dasharray=""/><text x="520" y="191.9" fill="#52514e">Learned baseline 0.050</text><line x1="56" x2="512" y1="170.5" y2="170.5" stroke="#a66f00" stroke-width="1.25" stroke-dasharray="5 4"/><text x="520" y="174.5" fill="#a66f00">+20 %: WATCH threshold</text><line x1="56" x2="512" y1="149.1" y2="149.1" stroke="#d03b3b" stroke-width="1.25" stroke-dasharray="5 4"/><text x="520" y="153.1" fill="#d03b3b">+50 %: CRITICAL alert</text><polyline points="56.0,187.7 75.0,194.0 94.0,186.2 113.0,73.3 132.0,64.0 151.0,98.3 170.0,180.5 189.0,189.4 208.0,193.4 227.0,197.8 246.0,197.3 265.0,194.6 284.0,197.8 303.0,192.6 322.0,200.3 341.0,136.3 360.0,193.0 379.0,190.4 398.0,182.0 417.0,182.9 436.0,198.8 455.0,75.7 474.0,92.5 493.0,100.3 512.0,175.9" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/><circle cx="56.0" cy="187.7" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="75.0" cy="194.0" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="94.0" cy="186.2" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="113.0" cy="73.3" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><circle cx="132.0" cy="64.0" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><circle cx="151.0" cy="98.3" r="4.5" fill="#d03b3b" stroke="#ffffff" stroke-width="2"/><circle cx="170.0" cy="180.5" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="189.0" cy="189.4" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="208.0" cy="193.4" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="227.0" cy="197.8" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="246.0" cy="197.3" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="265.0" cy="194.6" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="284.0" cy="197.8" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="303.0" cy="192.6" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="322.0" cy="200.3" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="341.0" cy="136.3" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><circle cx="360.0" cy="193.0" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="379.0" cy="190.4" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="398.0" cy="182.0" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="417.0" cy="182.9" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="436.0" cy="198.8" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><circle cx="455.0" cy="75.7" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><circle cx="474.0" cy="92.5" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><circle cx="493.0" cy="100.3" r="4.5" fill="#d03b3b" stroke="#ffffff" stroke-width="2"/><circle cx="512.0" cy="175.9" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><line x1="341.0" y1="128.3" x2="341.0" y2="76.7" stroke="#52514e" stroke-width="1"/><text x="341.0" y="62.7" text-anchor="middle" fill="#0b0b0b" font-weight="600">One window over +20 %</text><text x="341.0" y="75.7" text-anchor="middle" fill="#52514e">stays WATCH, no push alert</text><line x1="498.0" y1="97.3" x2="518.0" y2="70.9" stroke="#52514e" stroke-width="1"/><text x="522" y="68.9" fill="#0b0b0b" font-weight="600">3rd window in a row</text><text x="522" y="81.9" fill="#52514e">→ ABNORMAL after 4 s</text><circle cx="281" cy="22" r="4.5" fill="#0ca30c" stroke="#ffffff" stroke-width="2"/><text x="290" y="26" fill="#0b0b0b">NORMAL</text><circle cx="361" cy="22" r="4.5" fill="#fab219" stroke="#ffffff" stroke-width="2"/><text x="370" y="26" fill="#0b0b0b">WATCH</text><circle cx="441" cy="22" r="4.5" fill="#d03b3b" stroke="#ffffff" stroke-width="2"/><text x="450" y="26" fill="#0b0b0b">ABNORMAL</text></svg></div>
+<div class="cap">Real trace from fanguard-001, 24 Nov 2026, 25 consecutive 2 s windows (log scale). A one-window spike at +72 % stays WATCH and recovers. Two sustained disturbances reach ABNORMAL on their 3rd window, and each recovers the next window, once below +15 %.</div>
+
+<h2>4. Safety and fail-safe mechanism</h2>
+<p>Safety has two layers. The cloud layer is live and measured above: a persistent CRITICAL event pushes an urgent phone alert that says to switch the fan off at the wall before inspecting it.
+The <b>device layer</b> (firmware v2.1) runs on the ESP32 itself, so it trips even when Wi-Fi or the server is down.</p>
+<table>
+<tr><th style="width:24%">Trip condition</th><th style="width:40%">Rule (firmware default)</th><th>Action</th></tr>
+<tr><td>Severe vibration</td><td>RMS ≥ 3 × baseline for 2 consecutive windows (4 s). The baseline is synced from the server and kept in flash for offline use</td><td rowspan="3">Relay cuts the motor supply, buzzer sounds for 20 s, red LED blinks. The dashboard shows a <b>STOP USE</b> banner and an urgent phone push goes out. The trip is <b>latched</b>: restart only with the physical reset button, after inspection</td></tr>
+<tr><td>Absolute limit</td><td>RMS ≥ 3.0 m/s² for 2 windows, even before a baseline exists</td></tr>
+<tr><td>Self-test</td><td>Button held 2 s, <code>TEST</code> over serial, or the dashboard button. Uses the same real trip path and is logged as SELF-TEST; sensor data is never altered</td></tr>
+<tr><td>Vibration sensor lost</td><td>No MPU6050 reading</td><td>Warning only. The fan keeps running and the sensor is re-initialised every 5 s</td></tr>
+</table>
+<p class="small"><b>How it was tested.</b>
+(1) Firmware v2.1 compiles for ESP32 (Arduino-ESP32 3.1.1, 75 % flash).
+(2) The server side was tested end to end on the live server with a test client: a dashboard self-test command reached it in the next reply (≤ 2 s), the trip was logged, STOP USE was shown and an urgent push was delivered. 58 automated backend tests also pass.
+(3) The trip rule is 2 consecutive windows, so power is cut <b>4 s</b> after severe vibration starts, with no network in the loop.
+The stored log of fanguard-001 does not yet contain an on-device trip, because every logged test above ran on firmware v2.0. Logging a v2.1 trip on the rig is our next test.
+The prototype is <b>low-voltage only</b>, with no mains wiring. A product would use the BLDC controller's own stop command, or a rated, isolated switching stage.</p>
+
+<h2>5. Cost</h2>
+<div class="two"><div>
+<table>
+<tr><th>Part (prototype)</th><th class="num">Approx. ₹</th></tr>
+<tr><td>ESP32 DevKit V1 (ESP32-WROOM-32)</td><td class="num">400</td></tr>
+<tr><td>MPU6050 module (GY-521)</td><td class="num">150</td></tr>
+<tr><td>DHT11 module</td><td class="num">80</td></tr>
+<tr><td>MQ-2 gas module</td><td class="num">120</td></tr>
+<tr><td>Relay module, buzzer, LED, button</td><td class="num">120</td></tr>
+<tr><td>Breadboard, jumpers, USB cable</td><td class="num">200</td></tr>
+<tr><th>Electronics total</th><th class="num">≈ 1,070</th></tr>
+</table>
+<div class="cap">Indian online retail prices, approximate. The enclosure and mock fan are not included. Cloud: one AWS EC2 t3.micro, free-tier eligible, otherwise about US$8 per month.</div>
+</div><div>
+<h3>Estimated cost per unit at scale (10,000 units)</h3>
+<ul class="small">
+<li><b>Built into a BLDC fan: about ₹60–120 added.</b> A BLDC fan already has a motor controller, and smart models already have Wi-Fi. FanGuard then adds only a MEMS accelerometer, a temperature sensor on the motor and firmware. The controller can stop the motor itself, so no relay is needed.</li>
+<li><b>Retrofit add-on for existing fans: about ₹450–600.</b> ESP32-C3 module, MEMS accelerometer, a motor temperature sensor rated above 50 °C, relay, PCB and enclosure. About ₹80 more if the smoke sensor is kept.</li>
+<li>At scale, devices would send a summary every 60 s and stream only during an anomaly, which cuts cloud cost.</li>
+</ul></div></div>
+
+<h2>6. Power consumption</h2>
+<p>Estimated from datasheet figures: <b>about 1.3–1.8 W</b> from a 5 V USB supply. That is roughly 4–6 % of a 28–35 W BLDC ceiling fan.
+The MQ-2 heater (up to about 0.8 W) is the largest load. The ESP32 with Wi-Fi sending every 2 s draws about 0.5–0.65 W, and the relay coil about 0.36 W while the motor runs.
+The MPU6050 and DHT11 draw under 0.02 W together. A production unit without the MQ-2, and with ESP32 light sleep between windows, would be under 0.5 W.
+<span class="small">A USB power-meter measurement will replace this estimate.</span></p>
+
+<h2>7. Key design decisions, what failed and what we changed</h2>
+<table>
+<tr><th style="width:27%">What we tried</th><th style="width:37%">What went wrong</th><th>What we changed</th></tr>
+<tr><td>A fixed default baseline (0.030 m/s²)</td><td>It sits below the MPU6050's own noise (our quiet RMS is about 0.046), so every window would read ABNORMAL</td><td>Baseline learned per fan (median of 15 windows), with a re-learn button</td></tr>
+<tr><td>Raw acceleration magnitude</td><td>Includes gravity, so it changes with the mounting angle</td><td>Mean vector removed in every window: tilt-independent RMS</td></tr>
+<tr><td>Router's 5 GHz Wi-Fi network</td><td>The ESP32 radio is 2.4 GHz only and never connected</td><td>2.4 GHz network. The firmware now lists the networks it can see</td></tr>
+<tr><td>Timestamps from the ESP32 clock</td><td>Local time labelled as UTC: a 5.5 h offset broke offline detection</td><td>The server stamps every packet on arrival</td></tr>
+<tr><td>An alert for every abnormal window</td><td>An alert every 2 s during one fault</td><td>Alert only when severity rises. Only CRITICAL alerts are pushed to the phone</td></tr>
+<tr><td>Default values for failed sensors</td><td>Hid a dead DHT11 behind plausible numbers</td><td>Failed reads are sent as null and shown as “Read error”</td></tr>
+<tr><td>MQ-2 analog output on an ADC2 pin</td><td>ADC2 does not work while Wi-Fi is on</td><td>Analog output on GPIO 34 (ADC1); digital output on GPIO 27</td></tr>
+<tr><td>Baseline learned with the rig at rest</td><td>658 of 1,546 windows read ABNORMAL during handling: a fan-off baseline makes normal motion look abnormal</td><td>Re-learn with the fan running at its normal speed (Settings, then Re-learn on the dashboard)</td></tr>
+</table>
+
+<h2>8. Reliability observations and known limitations</h2>
+<ul class="small">
+<li><b>Link:</b> 99.6 % delivery over 51 min of streaming, in 34 power-on sessions (frequent restarts during bench work). Wi-Fi strength -64 to -25 dBm. Packets are not buffered when Wi-Fi drops; the on-device fail-safe is unaffected.</li>
+<li><b>Vibration sensor:</b> 100 Hz sampling captures imbalance and wobble, which appear at the blade rotation frequency (a few hertz). Bearing-defect frequencies are higher and need a kHz-rate accelerometer.</li>
+<li><b>Tests so far</b> were deliberate disturbances of a bench rig. Controlled blade-mass and dust tests on a spinning ceiling fan, with fixed masses and repeat trials, are the next step. Thresholds must then be validated on installed fans.</li>
+<li><b>DHT11 (motor heat):</b> 16 % of reads failed (reported as null, never faked). It measures the air at the motor housing, so it lags behind the winding temperature.
+It is rated only to 50 °C, and the 24 Nov heating event reached 57.9 °C, so a product needs a contact sensor rated to 125 °C (NTC or DS18B20). There is no automatic over-temperature alert yet: the reading is shown live and stored.</li>
+<li><b>MQ-2:</b> the comparator read “gas detected” in 97 % of windows, meaning its potentiometer threshold still has to be set in clean air. Until it is calibrated, it shows a trend rather than a reliable smoke alarm.</li>
+<li><b>Security:</b> the prototype uses HTTP and one shared device key, and the self-test endpoint is open. A product needs HTTPS, per-device keys and authenticated commands.</li>
+</ul>
+</body></html>

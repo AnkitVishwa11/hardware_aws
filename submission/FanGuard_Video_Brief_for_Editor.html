@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>FanGuard video brief</title><style>
+@page { size: A4; margin: 13mm 14mm 13mm 14mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.6pt; line-height: 1.36; color: #1b1b1a; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 1mm; letter-spacing: -0.2px; }
+h2 { font-size: 11.6pt; margin: 4.2mm 0 1.6mm; padding-bottom: 1mm; border-bottom: 1.5px solid #2a78d6; color: #0b0b0b; }
+h3 { font-size: 10pt; margin: 2.6mm 0 1mm; }
+p { margin: 1.2mm 0; }
+ul, ol { margin: 1mm 0 1.4mm; padding-left: 5mm; }
+li { margin: 0.5mm 0; }
+table { width: 100%; border-collapse: collapse; margin: 1.6mm 0 2mm; font-size: 8.9pt; }
+th { text-align: left; background: #eef0f2; font-weight: 600; padding: 1.3mm 2mm; border-bottom: 1px solid #c9c8c3; }
+td { padding: 1.2mm 2mm; border-bottom: 1px solid #e4e3df; vertical-align: top; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.sub { color: #52514e; font-size: 9.4pt; }
+.lead { font-size: 10pt; margin: 2mm 0 1mm; }
+.kpis { display: flex; gap: 2.5mm; margin: 2mm 0 1mm; }
+.kpi { flex: 1; border: 1px solid #d8d7d2; border-radius: 6px; padding: 2mm 2.5mm; }
+.kpi b { display: block; font-size: 15pt; letter-spacing: -0.3px; color: #0b0b0b; }
+.kpi span { color: #52514e; font-size: 8.4pt; }
+.fig { margin: 1.5mm 0 1mm; }
+.cap { color: #52514e; font-size: 8.3pt; margin-top: 0.6mm; }
+.note { background: #f5f5f3; border-left: 3px solid #898781; padding: 1.6mm 2.6mm; font-size: 8.9pt; margin: 2mm 0; }
+.warn { border-left-color: #d03b3b; }
+.formula { font-family: Consolas, monospace; font-size: 8.9pt; background: #f5f5f3; padding: 1.2mm 2.4mm; border-radius: 4px; display: inline-block; }
+.two { display: flex; gap: 5mm; }
+.two > div { flex: 1; }
+.pb { break-before: page; }
+.small { font-size: 8.6pt; }
+code { font-family: Consolas, monospace; font-size: 8.7pt; }
+
+table { font-size: 8.7pt; }
+</style></head><body>
+<h1>FanGuard: video brief for the editor</h1>
+<div class="sub">atomQUEST 2026 Round 3 · Team <b>Fandominator</b> · Babu Banarasi Das University · Track 1: Fan · deadline <b>26 Nov 2026, 11:59 PM IST</b></div>
+
+<h2>Deliverable</h2>
+<table>
+<tr><th style="width:24%">File name</th><td><code>atomQUEST2026_Fandominator_BabuBanarasiDasUniversity_Track1_R3_Video.mp4</code> (any other name will not be evaluated)</td></tr>
+<tr><th>Length · size</th><td><b>Maximum 2:00</b> · <b>maximum 50 MB</b> (the upload form rejects larger files)</td></tr>
+<tr><th>Export</th><td>MP4, H.264, 1280×720, 30 fps, video about 2.5 Mbit/s, AAC audio 128 kbit/s, which gives about 40 MB for 2 minutes. If it comes out over 50 MB, lower the video bitrate.</td></tr>
+<tr><th>Quality</th><td>A phone recording is fine; production quality is not judged. <b>The prototype must be clearly visible.</b></td></tr>
+</table>
+
+<h2>The video must show (judged against the report)</h2>
+<ol class="small">
+<li>Team details: the name, college and track.</li>
+<li>The problem and how FanGuard solves it.</li>
+<li>The complete prototype in operation, doing its core job: detecting a persistent vibration anomaly while ignoring blips.</li>
+<li><b>A live test of the fail-safe, triggered on camera.</b></li>
+<li>The measured results against the target claim, on screen.</li>
+</ol>
+<div class="note warn"><b>Editing rules.</b> Use only real recordings of the LIVE dashboard; do not use DEMO mode. Do not cut or speed up inside the two live shots (0:42–1:10 and 1:10–1:32): judges must see cause and effect in one take. Keep the dashboard clock visible. Do not add or change any numbers: every figure is listed below.</div>
+
+<h2>Script: what to show and what to say</h2>
+<table>
+<tr><th style="width:9%">Time</th><th style="width:33%">Show</th><th style="width:38%">Say (voice-over, about 224 words)</th><th>On-screen text</th></tr>
+<tr><td class='num'><b>0:00–0:10</b></td><td>Title card: “FanGuard: a ceiling fan that knows when it needs care” · Team Fandominator · Babu Banarasi Das University · Track 1: Fan. Then one team member on camera with the rig.</td><td><i>“Hi, we are Team Fandominator from Babu Banarasi Das University, Track 1: Fan. This is FanGuard, a ceiling fan that knows when it needs care.”</i></td><td>Team Fandominator · BBDU · Track 1</td></tr><tr><td class='num'><b>0:10–0:22</b></td><td>B-roll: a real ceiling fan, a close-up of dusty blades, a wobble. Cut to the prototype rig.</td><td><i>“Fans degrade silently. Dust, worn bearings and unbalanced blades show up only when the fan already wobbles or slows down, and a loose fan is a safety risk.”</i></td><td>Problem: faults stay invisible until it is too late</td></tr><tr><td class='num'><b>0:22–0:42</b></td><td>Close-ups: point at the MPU6050, DHT11, MQ-2 and ESP32. Then a phone or laptop screen recording of the dashboard in LIVE mode showing ESP32 ONLINE.</td><td><i>“Our prototype puts an MPU6050 vibration sensor, a DHT11 and an MQ-2 on an ESP32. It samples vibration a hundred times a second, removes gravity, and every two seconds sends the vibration level to our server on AWS. The server learned this fan's healthy baseline by itself.”</i></td><td>100 Hz sensing · 2 s windows · AWS cloud · learned baseline</td></tr><tr><td class='num'><b>0:42–1:10</b></td><td>ONE UNCUT SHOT, rig and dashboard both in frame (or picture-in-picture). (a) Quiet: NORMAL. (b) One short knock: WATCH, then back to NORMAL. (c) Gentle sustained shaking for about 6 s: WATCH, then ABNORMAL; the phone shows the CRITICAL notification. (d) Stop: NORMAL again.</td><td><i>“Watch the dashboard. A single knock is only a WATCH: FanGuard ignores one-off blips. Now a sustained disturbance. After three windows, four seconds, it turns ABNORMAL, and a critical alert lands on the phone. When it calms down, FanGuard confirms it is back to normal.”</i></td><td>Single knock → WATCH only · Sustained → ABNORMAL in 4 s · Phone alert</td></tr><tr><td class='num'><b>1:10–1:32</b></td><td>ONE UNCUT SHOT: shake the rig hard for about 5 s (or hold the button 2 s for a self-test). The relay clicks, the buzzer sounds and the LED blinks; the dashboard shows STOP USE; the phone gets the urgent alert. Then press the reset button: the fan is back on.</td><td><i>“For severe vibration, the ESP32 itself trips the fail-safe, even without Wi-Fi. It cuts the motor power, sounds the buzzer, and the dashboard says STOP USE. The fan stays off until someone inspects it and presses reset.”</i></td><td>Fail-safe: on-device · latched · reset needed</td></tr><tr><td class='num'><b>1:32–1:52</b></td><td>Results card (text on screen, see below), over a dashboard screen recording of the Test Results panel.</td><td><i>“In our tests, 1,546 of 1,552 packets arrived, 99.6 percent. Of 243 vibration spikes, 140 one-off blips were filtered out, and 103 persistent events were flagged in a median of four seconds.”</i></td><td>Results card</td></tr><tr><td class='num'><b>1:52–2:00</b></td><td>Closing card: FanGuard logo or name, dashboard URL http://3.110.44.14, team name.</td><td><i>“FanGuard: catch the fault before the fan fails. Thank you.”</i></td><td>FanGuard · Team Fandominator</td></tr>
+</table>
+
+<h2>Results card (on screen 1:32–1:52)</h2>
+<div class="kpis"><div class="kpi"><span>99.6 % packets delivered (1,546 / 1,552)</span></div><div class="kpi"><span>140 of 243 spikes filtered as one-off blips</span></div><div class="kpi"><span>103 persistent events flagged, median 4 s</span></div><div class="kpi"><span>20 CRITICAL phone alerts on 26 Nov</span></div><div class="kpi"><span>On-device fail-safe: cuts power in 4 s, works offline</span></div></div>
+<p class="small">Source: the stored telemetry of the live device fanguard-001 (1,546 packets, 295 alerts, 24–26 Nov 2026). These are the same figures as in the PDF report.</p>
+
+<h2>Footage to record (team, before editing)</h2>
+<table>
+<tr><th style="width:28%">Clip</th><th>How to record</th></tr>
+<tr><td>A. Team intro</td><td>One member, rig visible, 5–8 s, landscape.</td></tr>
+<tr><td>B. Problem B-roll</td><td>Any real ceiling fan: blades, dust, a wobble. 5–10 s.</td></tr>
+<tr><td>C. Prototype close-ups</td><td>Slowly pan across the MPU6050, DHT11, MQ-2 and ESP32 and the wiring. 10 s.</td></tr>
+<tr><td>D. Live detection (uncut)</td><td>Phone camera on the rig, and a laptop showing http://3.110.44.14 in LIVE mode in the same frame, or a separate screen recording synced by a clap. Sequence: quiet, one knock, sustained shaking for 6 s, stop. Keep the phone with the ntfy app visible for the notification.</td></tr>
+<tr><td>E. Fail-safe (uncut)</td><td>Flash firmware v2.1 first. Shake hard for about 5 s (or hold the button 2 s for a self-test): show the relay, buzzer and LED, the STOP USE banner and the phone alert. Then press reset and show the fan running again.</td></tr>
+<tr><td>F. Screen recordings</td><td>Dashboard top (ESP32 ONLINE, status), Fail-safe panel, vibration chart, Alerts list, Test Results panel; phone notification list.</td></tr>
+</table>
+<p class="small"><b>Speaking tips.</b> Speak slowly, at about 140 words a minute. Record the voice-over separately in a quiet room and lay it over the clips. Say numbers exactly as written above.</p>
+</body></html>
