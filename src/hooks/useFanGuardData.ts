@@ -160,6 +160,31 @@ export function useFanGuardData() {
     }
   }, [mode, deviceId, refreshNow]);
 
+  // Discard the baseline and let the backend re-learn it from live vibration data
+  const relearnBaseline = useCallback(async () => {
+    if (mode === 'DEMO') return true;
+    try {
+      await fanguardApi.relearnBaseline(deviceId);
+      await refreshNow();
+      return true;
+    } catch (err: any) {
+      setApiError(err.message || 'Baseline re-learn request failed on backend');
+      return false;
+    }
+  }, [mode, deviceId, refreshNow]);
+
+  // Ask the ESP32 to run its fail-safe self-test (it trips the real relay / buzzer path)
+  const requestSelfTest = useCallback(async (): Promise<string> => {
+    if (mode === 'DEMO') return 'Self-test is only available in LIVE mode with the ESP32 online.';
+    try {
+      const msg = await fanguardApi.requestSelfTest(deviceId);
+      setTimeout(() => { refreshNow(); }, 3000);
+      return msg;
+    } catch (err: any) {
+      return err.message || 'Self-test request failed';
+    }
+  }, [mode, deviceId, refreshNow]);
+
   // Acknowledge alert
   const acknowledgeAlert = useCallback(async (alertId: string) => {
     if (mode === 'DEMO') {
@@ -195,6 +220,8 @@ export function useFanGuardData() {
     apiError,
     refreshNow,
     calibrateBaseline,
+    relearnBaseline,
+    requestSelfTest,
     acknowledgeAlert
   };
 }

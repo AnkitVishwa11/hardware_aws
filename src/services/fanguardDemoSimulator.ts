@@ -31,7 +31,7 @@ export const DEMO_SCENARIOS: { id: DemoScenario; name: string; description: stri
   {
     id: 'MQ2_SPIKE',
     name: 'Elevated Air Quality / Smoke Trace',
-    description: 'MQ-2 Raw ADC spikes to 640. Environmental warning without impacting fan mechanical health.'
+    description: 'MQ analog output rises to ~2600 / 4095 and the DO comparator trips. Environmental warning without impacting fan mechanical health.'
   }
 ];
 
@@ -89,7 +89,11 @@ export class FanGuardDemoSimulator {
     let az = 9.808 + (Math.random() - 0.5) * 0.010;
     let temp = 28.5 + (Math.random() - 0.5) * 0.4;
     let hum = 58.0 + (Math.random() - 0.5) * 1.5;
-    let mq2 = 120 + Math.floor(Math.random() * 8);
+    let mq2 = 480 + Math.floor(Math.random() * 30); // 12-bit ESP32 ADC counts (0-4095)
+    const gx = (Math.random() - 0.5) * 0.6;
+    const gy = (Math.random() - 0.5) * 0.6;
+    const gz = (Math.random() - 0.5) * 0.6;
+    const dieTemp = 31.0 + (Math.random() - 0.5) * 0.3;
     let status: FanGuardHealthStatus = 'NORMAL';
     let recommendation = 'Fan behaviour is currently within its recorded healthy operating range. Continue monitoring.';
 
@@ -118,7 +122,7 @@ export class FanGuardDemoSimulator {
         break;
 
       case 'MQ2_SPIKE':
-        mq2 = 640 + Math.floor(Math.random() * 30);
+        mq2 = 2600 + Math.floor(Math.random() * 120);
         status = 'NORMAL';
         recommendation = 'Elevated MQ-2 gas/air quality reading detected. Ensure room ventilation. Fan vibration remains within healthy baseline.';
         break;
@@ -141,22 +145,33 @@ export class FanGuardDemoSimulator {
       sequence: this.sequence,
       sensors: {
         mpu6050: {
+          ok: true,
           accel_x_ms2: parseFloat(ax.toFixed(4)),
           accel_y_ms2: parseFloat(ay.toFixed(4)),
           accel_z_ms2: parseFloat(az.toFixed(4)),
+          gyro_x_dps: parseFloat(gx.toFixed(2)),
+          gyro_y_dps: parseFloat(gy.toFixed(2)),
+          gyro_z_dps: parseFloat(gz.toFixed(2)),
+          die_temperature_c: parseFloat(dieTemp.toFixed(1)),
           vibration_rms_ms2: parseFloat(rms.toFixed(4)),
           vibration_peak_ms2: parseFloat(peak.toFixed(4)),
           healthy_baseline_ms2: this.baselineRms,
           deviation_pct: devPct
         },
         dht11: {
+          ok: true,
           ambient_temperature_c: parseFloat(temp.toFixed(1)),
           humidity_pct: parseFloat(hum.toFixed(1)),
           sensor_type: 'DHT11 Ambient Air (Not Motor Core)'
         },
         mq2: {
+          ok: true,
           raw_adc: mq2,
-          status: mq2 > 400 ? 'ELEVATED_VOC' : 'NORMAL'
+          adc_max: 4095,
+          level_pct: parseFloat(((mq2 / 4095) * 100).toFixed(1)),
+          digital_out: mq2 > 2000 ? 0 : 1, // module DO is active-LOW
+          gas_detected: mq2 > 2000,
+          status: mq2 > 2000 ? 'GAS_DETECTED' : 'NORMAL'
         },
         future_integrations: {
           rpm: { status: 'Pending Integration', value: null },
@@ -164,6 +179,8 @@ export class FanGuardDemoSimulator {
           motor_temperature_c: { status: 'Pending Integration', value: null }
         }
       },
+      fan: { rpm: null, current_a: null, bus_voltage_v: null, power_w: null, motor_temperature_c: null },
+      safety: { state: 'ARMED', tripped: false, reason: null, motor_on: true, trip_count: 0, is_current: true },
       analysis: {
         baseline_rms_ms2: this.baselineRms,
         deviation_pct: devPct,

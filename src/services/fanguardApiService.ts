@@ -1,4 +1,4 @@
-import { FanGuardTelemetry, FanGuardAlert, FanGuardBaseline, FanGuardHealthStatus } from '../types/fanguard';
+import { FanGuardTelemetry, FanGuardAlert, FanGuardBaseline, FanGuardHealthStatus, DeviceStats } from '../types/fanguard';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
@@ -13,7 +13,7 @@ export interface DeviceHealthResponse {
   device_id: string;
   status: FanGuardHealthStatus;
   current_vibration_rms_ms2: number | null;
-  baseline_rms_ms2: number;
+  baseline_rms_ms2: number | null;
   deviation_pct: number | null;
   classification: FanGuardHealthStatus;
   last_updated: string | null;
@@ -23,6 +23,101 @@ export interface DeviceHealthResponse {
   active_alerts_count: number;
   active_alerts: FanGuardAlert[];
   recommendation: string;
+}
+
+const numOrNull = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/**
+ * Converts a backend telemetry record (flat DB columns, optionally with the nested
+ * `sensors` view built by /latest) into the dashboard model. Missing readings stay
+ * null; nothing is substituted with a default value.
+ */
+function normalizeRecord(raw: any, baseline?: any): FanGuardTelemetry {
+  const adcMax = numOrNull(raw.mq2_adc_max) ?? 1023;
+  const mqRaw = numOrNull(raw.mq2_raw_adc);
+  const gasDetected = typeof raw.mq2_gas_detected === 'boolean' ? raw.mq2_gas_detected : null;
+  const status = (raw.status as FanGuardHealthStatus) || 'INSUFFICIENT DATA';
+
+  const sensors: FanGuardTelemetry['sensors'] = raw.sensors || {
+    mpu6050: {
+      ok: raw.vibration_rms_ms2 !== null && raw.vibration_rms_ms2 !== undefined,
+      accel_x_ms2: numOrNull(raw.accel_x_ms2),
+      accel_y_ms2: numOrNull(raw.accel_y_ms2),
+      accel_z_ms2: numOrNull(raw.accel_z_ms2),
+      gyro_x_dps: numOrNull(raw.gyro_x_dps),
+      gyro_y_dps: numOrNull(raw.gyro_y_dps),
+      gyro_z_dps: numOrNull(raw.gyro_z_dps),
+      die_temperature_c: numOrNull(raw.mpu_temperature_c),
+      vibration_rms_ms2: numOrNull(raw.vibration_rms_ms2),
+      vibration_peak_ms2: numOrNull(raw.vibration_peak_ms2),
+      healthy_baseline_ms2: numOrNull(raw.baseline_rms_ms2),
+      deviation_pct: numOrNull(raw.deviation_pct)
+    },
+    dht11: {
+      ok: numOrNull(raw.ambient_temperature_c) !== null,
+      ambient_temperature_c: numOrNull(raw.ambient_temperature_c),
+      humidity_pct: numOrNull(raw.humidity_pct),
+      sensor_type: 'DHT11 at the motor (motor heat)'
+    },
+    mq2: {
+      ok: mqRaw !== null,
+      raw_adc: mqRaw,
+      adc_max: adcMax,
+      level_pct: mqRaw !== null ? Math.round((mqRaw / adcMax) * 1000) / 10 : null,
+      digital_out: numOrNull(raw.mq2_digital_out),
+      gas_detected: gasDetected,
+      status: gasDetected === true ? 'GAS_DETECTED' : (gasDetected === false ? 'NORMAL' : 'UNKNOWN')
+    },
+    future_integrations: {
+      rpm: { status: 'Pending Integration', value: null },
+      motor_current_a: { status: 'Pending Integration', value: null },
+      motor_temperature_c: { status: 'Pending Integration', value: null }
+    }
+  };
+
+  return {
+    id: raw.id,
+    device_id: raw.device_id,
+    timestamp: raw.timestamp,
+    sequence: raw.sequence ?? 0,
+    sensors,
+    meta: raw.meta || {
+      firmware: raw.firmware_version ?? null,
+      wifi_rssi_dbm: numOrNull(raw.wifi_rssi_dbm),
+      uptime_s: numOrNull(raw.uptime_s)
+    },
+    fan: raw.fan || {
+      rpm: numOrNull(raw.rpm),
+      current_a: numOrNull(raw.current_a),
+      bus_voltage_v: numOrNull(raw.bus_voltage_v),
+      power_w: numOrNull(raw.power_w),
+      motor_temperature_c: numOrNull(raw.motor_temperature_c)
+    },
+    safety: raw.safety !== undefined ? raw.safety : (raw.safety_state ? {
+      state: raw.safety_state,
+      tripped: raw.safety_state === 'TRIPPED',
+      reason: raw.safety_reason ?? null,
+      motor_on: typeof raw.motor_on === 'boolean' ? raw.motor_on : null,
+      trip_count: numOrNull(raw.safety_trip_count)
+    } : null),
+    pending_command: raw.pending_command ?? null,
+    analysis: {
+      baseline_rms_ms2: numOrNull(raw.baseline_rms_ms2),
+      deviation_pct: numOrNull(raw.deviation_pct),
+      status,
+      baseline_status: baseline?.status,
+      baseline_learning: baseline && baseline.status !== 'CALIBRATED'
+        ? { collected: baseline.learning_collected ?? 0, required: baseline.learning_required ?? 0 }
+        : null
+    },
+    connection_status: raw.connection_status || 'online',
+    operational_status: (raw.operational_status || status) as FanGuardHealthStatus,
+    data_age_ms: raw.data_age_ms ?? 0,
+    is_stale: Boolean(raw.is_stale),
+    is_demo: false,
+    recommendation: raw.recommendation || ''
+  };
 }
 
 export class FanGuardApiService {
@@ -82,103 +177,17 @@ export class FanGuardApiService {
    */
   async getLatestTelemetry(deviceId: string = 'fanguard-001'): Promise<FanGuardTelemetry> {
     const res = await this.request<{ success: boolean; data: any }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/latest`);
-    const raw = res.data;
-
-    // Normalize to standard FanGuardTelemetry structure
-    const telemetry: FanGuardTelemetry = {
-      id: raw.id,
-      device_id: raw.device_id,
-      timestamp: raw.timestamp,
-      sequence: raw.sequence || 1,
-      sensors: raw.sensors || {
-        mpu6050: {
-          accel_x_ms2: raw.accel_x_ms2 ?? 0,
-          accel_y_ms2: raw.accel_y_ms2 ?? 0,
-          accel_z_ms2: raw.accel_z_ms2 ?? 9.81,
-          vibration_rms_ms2: raw.vibration_rms_ms2 ?? 0,
-          vibration_peak_ms2: raw.vibration_peak_ms2 ?? 0,
-          healthy_baseline_ms2: raw.baseline_rms_ms2 ?? 0.030,
-          deviation_pct: raw.deviation_pct ?? 0
-        },
-        dht11: {
-          ambient_temperature_c: raw.ambient_temperature_c ?? 25.0,
-          humidity_pct: raw.humidity_pct ?? 50.0,
-          sensor_type: 'DHT11 Ambient Air (Not Motor Core)'
-        },
-        mq2: {
-          raw_adc: raw.mq2_raw_adc ?? 120,
-          status: (raw.mq2_raw_adc ?? 120) > 400 ? 'ELEVATED_VOC' : 'NORMAL'
-        },
-        future_integrations: {
-          rpm: { status: 'Pending Integration', value: null },
-          motor_current_a: { status: 'Pending Integration', value: null },
-          motor_temperature_c: { status: 'Pending Integration', value: null }
-        }
-      },
-      analysis: {
-        baseline_rms_ms2: raw.baseline_rms_ms2 ?? 0.030,
-        deviation_pct: raw.deviation_pct ?? 0,
-        status: raw.status as FanGuardHealthStatus || 'NORMAL'
-      },
-      connection_status: raw.connection_status || 'online',
-      operational_status: (raw.operational_status || raw.status) as FanGuardHealthStatus,
-      data_age_ms: raw.data_age_ms ?? 0,
-      is_stale: Boolean(raw.is_stale),
-      is_demo: false, // LIVE DATA
-      recommendation: raw.recommendation || 'Continue normal monitoring.'
-    };
-
-    return telemetry;
+    return normalizeRecord(res.data, res.data.baseline);
   }
 
   /**
-   * Fetches historical telemetry records for graphing
+   * Fetches historical telemetry records for graphing (chronological order)
    */
   async getTelemetryHistory(deviceId: string = 'fanguard-001', limit: number = 100): Promise<FanGuardTelemetry[]> {
     const res = await this.request<{ success: boolean; data: TelemetryHistoryResponse }>(
       `/api/v1/devices/${encodeURIComponent(deviceId)}/history?limit=${limit}`
     );
-    const records = res.data.records || [];
-
-    return records.map(raw => ({
-      id: raw.id,
-      device_id: raw.device_id,
-      timestamp: raw.timestamp,
-      sequence: raw.sequence || 1,
-      sensors: raw.sensors || {
-        mpu6050: {
-          accel_x_ms2: raw.accel_x_ms2 ?? 0,
-          accel_y_ms2: raw.accel_y_ms2 ?? 0,
-          accel_z_ms2: raw.accel_z_ms2 ?? 9.81,
-          vibration_rms_ms2: raw.vibration_rms_ms2 ?? 0,
-          vibration_peak_ms2: raw.vibration_peak_ms2 ?? 0,
-          healthy_baseline_ms2: raw.baseline_rms_ms2 ?? 0.030,
-          deviation_pct: raw.deviation_pct ?? 0
-        },
-        dht11: {
-          ambient_temperature_c: raw.ambient_temperature_c ?? 25.0,
-          humidity_pct: raw.humidity_pct ?? 50.0
-        },
-        mq2: {
-          raw_adc: raw.mq2_raw_adc ?? 120,
-          status: 'NORMAL'
-        },
-        future_integrations: {
-          rpm: { status: 'Pending Integration', value: null },
-          motor_current_a: { status: 'Pending Integration', value: null },
-          motor_temperature_c: { status: 'Pending Integration', value: null }
-        }
-      },
-      analysis: {
-        baseline_rms_ms2: raw.baseline_rms_ms2 ?? 0.030,
-        deviation_pct: raw.deviation_pct ?? 0,
-        status: (raw.status as FanGuardHealthStatus) || 'NORMAL'
-      },
-      connection_status: 'online',
-      operational_status: (raw.status as FanGuardHealthStatus) || 'NORMAL',
-      is_demo: false,
-      recommendation: raw.recommendation || ''
-    }));
+    return (res.data.records || []).map(raw => normalizeRecord(raw));
   }
 
   /**
@@ -227,6 +236,54 @@ export class FanGuardApiService {
       }
     );
     return res.data;
+  }
+
+  /**
+   * Discards the current baseline; the backend re-learns it from the next live vibration windows
+   */
+  async relearnBaseline(deviceId: string): Promise<FanGuardBaseline> {
+    const res = await this.request<{ success: boolean; data: FanGuardBaseline }>(
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/baseline`,
+      { method: 'POST', body: JSON.stringify({ mode: 'auto' }) }
+    );
+    return res.data;
+  }
+
+  /**
+   * Queues a fail-safe self-test; the ESP32 runs it on its next packet
+   */
+  async requestSelfTest(deviceId: string): Promise<string> {
+    const res = await this.request<{ success: boolean; message: string }>(
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/commands`,
+      { method: 'POST', body: JSON.stringify({ command: 'self_test' }) }
+    );
+    return res.message;
+  }
+
+  /**
+   * Packet delivery, status counts and RMS percentiles for the last N minutes (for test reports)
+   */
+  async getStats(deviceId: string, minutes: number): Promise<DeviceStats> {
+    const res = await this.request<{ success: boolean; data: DeviceStats }>(
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/stats?minutes=${minutes}`
+    );
+    return res.data;
+  }
+
+  /**
+   * Posts telemetry packet to live backend (used by hardware or interactive simulator)
+   */
+  async postTelemetry(payload: any, apiKey: string = 'fanguard-device-key-2026'): Promise<any> {
+    return await this.request<{ success: boolean; data: any }>(
+      '/api/v1/telemetry',
+      {
+        method: 'POST',
+        headers: {
+          'X-API-Key': apiKey
+        },
+        body: JSON.stringify(payload)
+      }
+    );
   }
 }
 
