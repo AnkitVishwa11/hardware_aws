@@ -13,7 +13,8 @@ import {
   Sparkles,
   Layers,
   ShieldCheck,
-  ShieldAlert
+  ShieldAlert,
+  Code2
 } from 'lucide-react';
 
 export interface FanGuardHeaderProps {
@@ -28,6 +29,7 @@ export interface FanGuardHeaderProps {
   demoScenario: DemoScenario;
   onSelectDemoScenario: (scenario: DemoScenario) => void;
   onOpenSettings: () => void;
+  onOpenLiveDemoCode?: () => void;
   onSwitchToSubSentry: () => void;
   activeNavTab: string;
   onSelectNavTab: (tab: string) => void;
@@ -45,6 +47,7 @@ export const FanGuardHeader: React.FC<FanGuardHeaderProps> = ({
   demoScenario,
   onSelectDemoScenario,
   onOpenSettings,
+  onOpenLiveDemoCode,
   onSwitchToSubSentry,
   activeNavTab,
   onSelectNavTab
@@ -183,6 +186,19 @@ export const FanGuardHeader: React.FC<FanGuardHeaderProps> = ({
                   </option>
                 ))}
               </select>
+            )}
+
+            {/* Live Mode Demo Code & Simulator Button (Visible in LIVE mode) */}
+            {mode === 'LIVE' && onOpenLiveDemoCode && (
+              <button
+                onClick={onOpenLiveDemoCode}
+                className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50/90 hover:bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 transition-colors shadow-2xs cursor-pointer"
+                title="Open live telemetry simulator and ESP32 / Python / cURL demo code"
+              >
+                <Code2 className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Demo Code & Ingest</span>
+                <span className="sm:hidden">Demo</span>
+              </button>
             )}
 
             {/* Refresh Button */}

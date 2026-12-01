@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { X, Sliders, CheckCircle2, RotateCcw, Shield } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Sliders, CheckCircle2, RotateCcw, Shield, RefreshCw } from 'lucide-react';
 
 export interface FanGuardSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentBaselineRms: number;
+  currentBaselineRms: number | null;
   onSaveBaseline: (newRms: number) => Promise<boolean>;
+  onRelearnBaseline?: () => Promise<boolean>;
   isDemo: boolean;
 }
 
@@ -14,9 +15,17 @@ export const FanGuardSettingsModal: React.FC<FanGuardSettingsModalProps> = ({
   onClose,
   currentBaselineRms,
   onSaveBaseline,
+  onRelearnBaseline,
   isDemo
 }) => {
-  const [baselineInput, setBaselineInput] = useState<string>(currentBaselineRms.toFixed(4));
+  const [baselineInput, setBaselineInput] = useState<string>('');
+  const [isRelearning, setIsRelearning] = useState<boolean>(false);
+
+  // Pre-fill with the current baseline each time the modal opens
+  useEffect(() => {
+    if (isOpen) setBaselineInput(currentBaselineRms !== null ? currentBaselineRms.toFixed(4) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
   const [warningThreshold, setWarningThreshold] = useState<number>(20);
   const [criticalThreshold, setCriticalThreshold] = useState<number>(50);
   const [persistenceWindows, setPersistenceWindows] = useState<number>(3);
@@ -41,6 +50,14 @@ export const FanGuardSettingsModal: React.FC<FanGuardSettingsModalProps> = ({
         onClose();
       }, 1200);
     }
+  };
+
+  const handleRelearn = async () => {
+    if (!onRelearnBaseline) return;
+    setIsRelearning(true);
+    const success = await onRelearnBaseline();
+    setIsRelearning(false);
+    if (success) onClose();
   };
 
   const handleResetDefaults = () => {
@@ -80,21 +97,39 @@ export const FanGuardSettingsModal: React.FC<FanGuardSettingsModalProps> = ({
           <div className="rounded-xl bg-slate-50 p-4 border border-slate-100 space-y-2">
             <label className="font-bold text-slate-800 flex items-center justify-between">
               <span>Healthy Vibration Baseline RMS (m/s²)</span>
-              <span className="text-2xs font-mono text-cyan-700 font-bold">{currentBaselineRms.toFixed(4)} m/s² current</span>
+              <span className="text-2xs font-mono text-cyan-700 font-bold">
+                {currentBaselineRms !== null ? `${currentBaselineRms.toFixed(4)} m/s² current` : 'learning from live data'}
+              </span>
             </label>
             <p className="text-2xs text-slate-500">
               Reference dynamic acceleration captured during healthy, stable operating conditions.
             </p>
             <input
               type="number"
-              step="0.001"
+              step="0.0001"
               min="0.005"
-              max="0.5"
+              max="20"
               value={baselineInput}
               onChange={(e) => setBaselineInput(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
               required
             />
+            {!isDemo && onRelearnBaseline && (
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-2xs text-slate-500">
+                  Or discard it and let the server learn a new baseline from the next live windows (fan running normally).
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRelearn}
+                  disabled={isRelearning}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-300 bg-white px-2.5 py-1 text-2xs font-bold text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isRelearning ? 'animate-spin' : ''}`} />
+                  <span>{isRelearning ? 'Resetting...' : 'Re-learn automatically'}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Anomaly Thresholds Grid */}

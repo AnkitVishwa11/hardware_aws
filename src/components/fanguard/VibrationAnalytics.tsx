@@ -15,7 +15,7 @@ import { Activity, Clock } from 'lucide-react';
 
 export interface VibrationAnalyticsProps {
   history: FanGuardTelemetry[];
-  baselineRms: number;
+  baselineRms: number | null;
   timeFilter: TimeFilterOption;
   onChangeTimeFilter: (filter: TimeFilterOption) => void;
   isDemo: boolean;
@@ -33,16 +33,15 @@ export const VibrationAnalytics: React.FC<VibrationAnalyticsProps> = ({
     const timeStr = item.timestamp ? new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : `#${idx}`;
     const rms = item.sensors.mpu6050.vibration_rms_ms2;
     const peak = item.sensors.mpu6050.vibration_peak_ms2;
-    const warningThreshold = baselineRms * 1.20; // +20%
-    const criticalThreshold = baselineRms * 1.50; // +50%
+    const round4 = (v: number | null) => (v === null ? null : parseFloat(v.toFixed(4)));
 
     return {
       time: timeStr,
-      rms: parseFloat(rms.toFixed(4)),
-      peak: parseFloat(peak.toFixed(4)),
-      baseline: parseFloat(baselineRms.toFixed(4)),
-      warningThreshold: parseFloat(warningThreshold.toFixed(4)),
-      criticalThreshold: parseFloat(criticalThreshold.toFixed(4)),
+      rms: round4(rms),
+      peak: round4(peak),
+      baseline: round4(baselineRms),
+      warningThreshold: round4(baselineRms !== null ? baselineRms * 1.20 : null), // +20%
+      criticalThreshold: round4(baselineRms !== null ? baselineRms * 1.50 : null), // +50%
       status: item.analysis.status
     };
   });
@@ -140,7 +139,7 @@ export const VibrationAnalytics: React.FC<VibrationAnalyticsProps> = ({
                           </div>
                           <div className="flex justify-between gap-4">
                             <span className="text-slate-500 font-medium">Healthy Baseline:</span>
-                            <span className="font-semibold text-emerald-600 font-mono">{data.baseline} m/s²</span>
+                            <span className="font-semibold text-emerald-600 font-mono">{data.baseline !== null ? `${data.baseline} m/s²` : 'learning'}</span>
                           </div>
                           <div className="flex justify-between gap-4 border-t border-slate-100 pt-1 mt-1">
                             <span className="text-slate-500 font-medium">Classification:</span>
@@ -158,30 +157,34 @@ export const VibrationAnalytics: React.FC<VibrationAnalyticsProps> = ({
                 }}
               />
 
-              {/* Reference Baseline Line */}
-              <ReferenceLine 
-                y={baselineRms} 
-                stroke="#10b981" 
-                strokeWidth={2}
-                strokeDasharray="4 4"
-                label={{ value: `Baseline: ${baselineRms.toFixed(3)} m/s²`, position: 'insideTopLeft', fill: '#10b981', fontSize: 11, fontWeight: 600 }}
-              />
+              {/* Reference lines (only once a baseline exists) */}
+              {baselineRms !== null && (
+                <ReferenceLine
+                  y={baselineRms}
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  label={{ value: `Baseline: ${baselineRms.toFixed(3)} m/s²`, position: 'insideTopLeft', fill: '#10b981', fontSize: 11, fontWeight: 600 }}
+                />
+              )}
 
-              {/* Reference Warning Line (+20%) */}
-              <ReferenceLine 
-                y={baselineRms * 1.20} 
-                stroke="#f59e0b" 
-                strokeDasharray="3 3"
-                label={{ value: '+20% Watch', position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
-              />
+              {baselineRms !== null && (
+                <ReferenceLine
+                  y={baselineRms * 1.20}
+                  stroke="#f59e0b"
+                  strokeDasharray="3 3"
+                  label={{ value: '+20% Watch', position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
+                />
+              )}
 
-              {/* Reference Critical Line (+50%) */}
-              <ReferenceLine 
-                y={baselineRms * 1.50} 
-                stroke="#f43f5e" 
-                strokeDasharray="3 3"
-                label={{ value: '+50% Abnormal Alert', position: 'insideTopRight', fill: '#f43f5e', fontSize: 10, fontWeight: 700 }}
-              />
+              {baselineRms !== null && (
+                <ReferenceLine
+                  y={baselineRms * 1.50}
+                  stroke="#f43f5e"
+                  strokeDasharray="3 3"
+                  label={{ value: '+50% Abnormal Alert', position: 'insideTopRight', fill: '#f43f5e', fontSize: 10, fontWeight: 700 }}
+                />
+              )}
 
               {/* Dynamic Vibration Area & Line */}
               <Area 
@@ -223,7 +226,7 @@ export const VibrationAnalytics: React.FC<VibrationAnalyticsProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-4 border-b-2 border-dashed border-emerald-500"></span>
-            <span>Healthy Baseline ({baselineRms.toFixed(3)} m/s²)</span>
+            <span>Healthy Baseline ({baselineRms !== null ? `${baselineRms.toFixed(3)} m/s²` : 'learning'})</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-4 border-b-2 border-dotted border-amber-500"></span>

@@ -2,6 +2,13 @@ import React from 'react';
 import { FanGuardTelemetry, DataSourceMode, ConnectionHealth, FanGuardHealthStatus } from '../../types/fanguard';
 import { Cpu, Wifi, WifiOff, Clock, Activity, ShieldCheck, AlertTriangle, ShieldAlert, Sparkles, Radio } from 'lucide-react';
 
+const formatUptime = (s: number): string => {
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+};
+
 export interface DeviceOverviewCardProps {
   telemetry: FanGuardTelemetry | null;
   mode: DataSourceMode;
@@ -112,7 +119,11 @@ export const DeviceOverviewCard: React.FC<DeviceOverviewCardProps> = ({
                 {connBadge.text}
               </span>
             </div>
-            <p className="text-xs text-slate-500">Ceiling Fan Motor Canopy Node • ESP32 DevKit V1</p>
+            <p className="text-xs text-slate-500">
+              Ceiling Fan Motor Canopy Node • ESP32 DevKit V1
+              {telemetry?.meta?.firmware && <> • fw <span className="font-mono">{telemetry.meta.firmware}</span></>}
+              {telemetry?.meta?.uptime_s != null && <> • up {formatUptime(telemetry.meta.uptime_s)}</>}
+            </p>
           </div>
         </div>
 
@@ -170,7 +181,12 @@ export const DeviceOverviewCard: React.FC<DeviceOverviewCardProps> = ({
             {isOffline ? (
               <span className="text-rose-600">STALE / NO SIGNAL</span>
             ) : (
-              <span className="text-emerald-600">HEALTHY (&lt; 2s latency)</span>
+              <span className="text-emerald-600">
+                {telemetry?.data_age_ms != null ? `${Math.max(0, Math.round(telemetry.data_age_ms / 1000))}s old` : 'ONLINE'}
+                {telemetry?.meta?.wifi_rssi_dbm != null && (
+                  <span className="ml-1.5 font-mono text-slate-500">{telemetry.meta.wifi_rssi_dbm} dBm</span>
+                )}
+              </span>
             )}
           </div>
         </div>

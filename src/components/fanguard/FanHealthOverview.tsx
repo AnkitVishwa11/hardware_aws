@@ -1,19 +1,21 @@
 import React from 'react';
-import { FanGuardHealthStatus, FanGuardTelemetry } from '../../types/fanguard';
+import { BaselineLearning, FanGuardHealthStatus, FanGuardTelemetry } from '../../types/fanguard';
 import { ShieldCheck, AlertTriangle, ShieldAlert, WifiOff, Activity, Info, ArrowUpRight } from 'lucide-react';
 
 export interface FanHealthOverviewProps {
   status: FanGuardHealthStatus;
   telemetry: FanGuardTelemetry | null;
-  baselineRms: number;
+  baselineRms: number | null;
   deviationPct: number | null;
+  baselineLearning?: BaselineLearning | null;
 }
 
 export const FanHealthOverview: React.FC<FanHealthOverviewProps> = ({
   status,
   telemetry,
   baselineRms,
-  deviationPct
+  deviationPct,
+  baselineLearning
 }) => {
   const getStatusConfig = () => {
     switch (status) {
@@ -64,15 +66,19 @@ export const FanHealthOverview: React.FC<FanHealthOverviewProps> = ({
           containerBg: 'bg-blue-50/50 border-blue-200',
           icon: Activity,
           iconColor: 'text-blue-600',
-          explanation: 'Baseline calibration has not yet been completed, or sample count is below the minimum threshold required for statistical RMS variance evaluation.',
-          action: 'Perform a 30-second healthy baseline calibration with fan running at normal steady speed.'
+          explanation: baselineLearning
+            ? `FanGuard is learning this fan's healthy vibration baseline from live data: ${baselineLearning.collected} of ${baselineLearning.required} analysis windows collected. Health classification starts automatically once learning completes.`
+            : 'No vibration data is available yet (MPU6050 not reporting), so the fan health cannot be classified.',
+          action: baselineLearning
+            ? 'Keep the fan running steadily at its normal speed until learning completes. Use Settings to re-learn if the fan or mounting changes.'
+            : 'Check the MPU6050 wiring (SDA GPIO 25, SCL GPIO 26) and the ESP32 serial log.'
         };
     }
   };
 
   const config = getStatusConfig();
   const StatusIcon = config.icon;
-  const currentRms = telemetry?.sensors.mpu6050.vibration_rms_ms2 ?? 0;
+  const currentRms = telemetry?.sensors.mpu6050.vibration_rms_ms2 ?? null;
 
   return (
     <div className={`rounded-2xl border p-5 sm:p-6 shadow-xs transition-all ${config.containerBg}`}>
@@ -95,7 +101,7 @@ export const FanHealthOverview: React.FC<FanHealthOverviewProps> = ({
               {status === 'WATCH' && 'Elevated Vibration Detected (Observation Mode)'}
               {status === 'ABNORMAL' && 'Sustained Mechanical Vibration Anomaly'}
               {status === 'DEVICE OFFLINE' && 'Hardware Link Unavailable'}
-              {status === 'INSUFFICIENT DATA' && 'Awaiting Baseline Reference'}
+              {status === 'INSUFFICIENT DATA' && (baselineLearning ? `Learning Healthy Baseline (${baselineLearning.collected}/${baselineLearning.required})` : 'Awaiting Vibration Data')}
             </h2>
           </div>
         </div>
@@ -111,7 +117,7 @@ export const FanHealthOverview: React.FC<FanHealthOverviewProps> = ({
           <div className="border-l border-slate-200 pl-4">
             <div className="text-2xs uppercase text-slate-400 font-bold">Current vs Baseline RMS</div>
             <div className="font-mono text-xs font-bold text-slate-700">
-              {status === 'DEVICE OFFLINE' ? '---' : `${currentRms.toFixed(4)} / ${baselineRms.toFixed(4)} m/s²`}
+              {status === 'DEVICE OFFLINE' ? '---' : `${currentRms !== null ? currentRms.toFixed(4) : '---'} / ${baselineRms !== null ? baselineRms.toFixed(4) : 'learning'} m/s²`}
             </div>
           </div>
         </div>

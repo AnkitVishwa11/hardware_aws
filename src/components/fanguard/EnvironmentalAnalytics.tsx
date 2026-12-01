@@ -36,7 +36,7 @@ export const EnvironmentalAnalytics: React.FC<EnvironmentalAnalyticsProps> = ({
             <Thermometer className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-900 text-sm sm:text-base">Ambient Room Climate & Gas Trends (DHT11 & MQ-2)</h3>
+            <h3 className="font-bold text-slate-900 text-sm sm:text-base">Motor Heat & Gas Trends (DHT11 & MQ-2)</h3>
             <p className="text-2xs text-slate-500">Environmental factors tracked separately from fan mechanical vibration</p>
           </div>
         </div>
@@ -44,7 +44,7 @@ export const EnvironmentalAnalytics: React.FC<EnvironmentalAnalyticsProps> = ({
         <div className="flex items-center gap-4 text-xs">
           <div className="flex items-center gap-1.5 text-amber-600 font-semibold">
             <span className="h-2 w-2 rounded-full bg-amber-500"></span>
-            <span>Ambient Temp (°C)</span>
+            <span>Motor Temp (°C)</span>
           </div>
           <div className="flex items-center gap-1.5 text-sky-600 font-semibold">
             <span className="h-2 w-2 rounded-full bg-sky-500"></span>
@@ -103,7 +103,7 @@ export const EnvironmentalAnalytics: React.FC<EnvironmentalAnalyticsProps> = ({
                         </div>
                         <div className="space-y-1">
                           <div className="flex justify-between gap-4">
-                            <span className="text-slate-500">Ambient Temp:</span>
+                            <span className="text-slate-500">Motor Temp:</span>
                             <span className="font-bold text-amber-600">{data.temp}°C</span>
                           </div>
                           <div className="flex justify-between gap-4">
@@ -147,7 +147,7 @@ export const EnvironmentalAnalytics: React.FC<EnvironmentalAnalyticsProps> = ({
       <div className="mt-3 flex items-center gap-2 text-2xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
         <Info className="h-4 w-4 shrink-0 text-slate-400" />
         <span>
-          Ceiling fan operating environment affects aerodynamic load. Elevated humidity (&gt; 70%) and high ambient air temperature (&gt; 35°C) are logged to correlate with mechanical vibration shifts.
+          The DHT11 sits at the motor, so a temperature that keeps rising above the fan's usual running level points to a hot motor (overload or bearing friction). Readings are logged next to vibration, so heat and wobble can be compared.
         </span>
       </div>
     </div>
