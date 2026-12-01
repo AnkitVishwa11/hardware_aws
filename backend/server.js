@@ -27,8 +27,10 @@ const pool = new Pool({
 // FanGuard IoT Monitoring Platform Routes (v1)
 // ==========================================
 const createFanGuardRouter = require('./fanguardRoutes');
-app.use('/api/v1', createFanGuardRouter(pool));
-app.use('/v1', createFanGuardRouter(pool)); // Convenience alias
+// One instance so both prefixes share the same baseline / anomaly state
+const fanguardRouter = createFanGuardRouter(pool);
+app.use('/api/v1', fanguardRouter);
+app.use('/v1', fanguardRouter); // Convenience alias
 
 // Test connection on startup
 pool.query('SELECT NOW()', (err, res) => {
@@ -415,6 +417,14 @@ app.get('/api/analytics', async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// Return JSON (not an HTML page) when a client sends a malformed JSON body
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'Malformed JSON body' });
+  }
+  next(err);
 });
 
 // Start Server

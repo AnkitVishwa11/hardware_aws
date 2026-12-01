@@ -81,26 +81,42 @@ CREATE TABLE IF NOT EXISTS fanguard_baselines (
     notes TEXT
 );
 
--- FanGuard Telemetry Table
+-- FanGuard Telemetry Table (contract v2; NULL = sensor not reporting, never a default value)
 CREATE TABLE IF NOT EXISTS fanguard_telemetry (
     id SERIAL PRIMARY KEY,
     device_id VARCHAR(50) NOT NULL,
-    timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(), -- server receive time
     sequence INTEGER,
     accel_x_ms2 REAL,
     accel_y_ms2 REAL,
     accel_z_ms2 REAL,
-    vibration_rms_ms2 REAL NOT NULL,
+    gyro_x_dps REAL,
+    gyro_y_dps REAL,
+    gyro_z_dps REAL,
+    mpu_temperature_c REAL, -- MPU6050 die temperature
+    vibration_rms_ms2 REAL,
     vibration_peak_ms2 REAL,
     ambient_temperature_c REAL,
     humidity_pct REAL,
     mq2_raw_adc INTEGER,
+    mq2_adc_max INTEGER, -- 4095 for ESP32 12-bit ADC
+    mq2_digital_out SMALLINT, -- raw DO pin level
+    mq2_gas_detected BOOLEAN,
     rpm REAL, -- Pending Integration (null)
     current_a REAL, -- Pending Integration (null)
     motor_temperature_c REAL, -- Pending Integration (null)
     baseline_rms_ms2 REAL,
     deviation_pct REAL,
     status VARCHAR(25) NOT NULL DEFAULT 'NORMAL', -- 'NORMAL', 'WATCH', 'ABNORMAL', 'INSUFFICIENT DATA'
+    firmware_version VARCHAR(40),
+    wifi_rssi_dbm INTEGER,
+    uptime_s INTEGER,
+    bus_voltage_v REAL,        -- INA219 motor supply voltage
+    power_w REAL,              -- INA219 motor power
+    safety_state VARCHAR(20),  -- on-device fail-safe: DISABLED / LEARNING / ARMED / TRIPPED
+    safety_reason VARCHAR(40), -- SEVERE_VIBRATION / ABS_VIBRATION / SELF_TEST
+    motor_on BOOLEAN,
+    safety_trip_count INTEGER,
     raw_payload JSONB
 );
 
@@ -124,31 +140,5 @@ CREATE TABLE IF NOT EXISTS fanguard_alerts (
 
 CREATE INDEX IF NOT EXISTS idx_fanguard_alerts_device_time ON fanguard_alerts(device_id, timestamp DESC);
 
--- 5. Seed Initial Healthy Baseline and Telemetry for fanguard-001
-INSERT INTO fanguard_baselines (
-    device_id, baseline_rms_ms2, noise_floor_ms2, warning_threshold_pct, critical_threshold_pct, persistence_windows, hysteresis_pct, status, notes
-) VALUES (
-    'fanguard-001', 0.030, 0.010, 20.0, 50.0, 3, 5.0, 'CALIBRATED', 'Factory calibrated 60-second healthy ceiling fan baseline at stable operating speed'
-) ON CONFLICT (device_id) DO NOTHING;
-
-INSERT INTO fanguard_telemetry (
-    device_id, timestamp, sequence,
-    accel_x_ms2, accel_y_ms2, accel_z_ms2,
-    vibration_rms_ms2, vibration_peak_ms2,
-    ambient_temperature_c, humidity_pct, mq2_raw_adc,
-    rpm, current_a, motor_temperature_c,
-    baseline_rms_ms2, deviation_pct, status
-) VALUES 
-('fanguard-001', NOW() - INTERVAL '30 seconds', 101, 0.015, 0.012, 9.805, 0.031, 0.075, 28.5, 58.0, 115, NULL, NULL, NULL, 0.030, 3.33, 'NORMAL'),
-('fanguard-001', NOW() - INTERVAL '20 seconds', 102, 0.018, 0.014, 9.810, 0.032, 0.078, 28.6, 58.2, 118, NULL, NULL, NULL, 0.030, 6.67, 'NORMAL'),
-('fanguard-001', NOW() - INTERVAL '10 seconds', 103, 0.016, 0.013, 9.808, 0.030, 0.072, 28.6, 58.1, 117, NULL, NULL, NULL, 0.030, 0.00, 'NORMAL'),
-('fanguard-001', NOW(),                         104, 0.017, 0.015, 9.809, 0.031, 0.074, 28.7, 58.0, 119, NULL, NULL, NULL, 0.030, 3.33, 'NORMAL')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO fanguard_alerts (
-    id, timestamp, device_id, severity, status, observed_deviation_pct, vibration_rms_ms2, baseline_rms_ms2, duration_abnormal_seconds, message, recommendation
-) VALUES (
-    'FG-ALT-INIT-001', NOW(), 'fanguard-001', 'INFO', 'ACTIVE', 3.33, 0.031, 0.030, 0,
-    'FanGuard Baseline established. System is actively monitoring vibration RMS.',
-    'Fan behaviour is currently within its recorded healthy operating range. Continue monitoring.'
-) ON CONFLICT (id) DO NOTHING;
+-- 5. No FanGuard seed data: each device's healthy baseline is auto-learned
+--    by the API from its first live vibration windows (see fanguardRoutes.js).
