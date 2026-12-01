@@ -11,6 +11,10 @@ COPY . .
 ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
+# Deployed dashboard opens on the real ESP32 stream (DEMO is still one click away)
+ARG VITE_DEFAULT_MODE="LIVE"
+ENV VITE_DEFAULT_MODE=$VITE_DEFAULT_MODE
+
 RUN npm run build
 
 # Stage 2: Serve with Nginx Alpine

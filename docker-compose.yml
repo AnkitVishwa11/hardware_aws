@@ -33,6 +33,9 @@ services:
       PORT: 5000
       DATABASE_URL: postgresql://subsentry_user:secure_password_here@postgres-db:5432/subsentry_db
       DEVICE_API_KEY: ${DEVICE_API_KEY:-fanguard-device-key-2026}
+      # Phone push alerts via ntfy: set NTFY_TOPIC in .env on the server; empty = disabled
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      DASHBOARD_URL: ${DASHBOARD_URL:-http://3.110.44.14}
     ports:
       - "5000:5000"
     volumes:
